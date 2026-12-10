@@ -1,0 +1,472 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'sniggu12@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasRole(roles) {
+      return isVerifiedEmail() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+
+    function isOfficer() {
+      return isAdmin() || hasRole(['admin', 'officer']);
+    }
+
+    function isResponder() {
+      return isAdmin() || hasRole(['admin', 'officer', 'supplier', 'driver', 'ngo', 'volunteer']);
+    }
+
+    // Validation Blueprints
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'organization', 'region', 'verified', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'organization', 'region', 'verified', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role in ['admin', 'officer', 'supplier', 'driver', 'ngo', 'volunteer'] &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        data.region is string && data.region.size() >= 1 && data.region.size() <= 100 &&
+        data.verified is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['uid', 'email', 'emailAlerts', 'smsAlerts', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'emailAlerts', 'smsAlerts', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        data.emailAlerts is bool &&
+        data.smsAlerts is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmergency(data) {
+      return data.keys().hasAll(['title', 'disasterType', 'severity', 'region', 'lat', 'lng', 'affectedPopulation', 'status', 'description', 'reportedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'disasterType', 'severity', 'region', 'lat', 'lng', 'affectedPopulation', 'status', 'description', 'weatherAlert', 'reportedByUid', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        data.disasterType in ['flood', 'earthquake', 'cyclone', 'landslide', 'wildfire', 'supply_disruption'] &&
+        data.severity in ['critical', 'high', 'moderate', 'low'] &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 100 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.affectedPopulation is int && data.affectedPopulation >= 0 &&
+        data.status in ['active', 'contained', 'resolved'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1000 &&
+        (!('weatherAlert' in data) || (data.weatherAlert is string && data.weatherAlert.size() <= 300)) &&
+        isValidId(data.reportedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRequest(data) {
+      return data.keys().hasAll(['emergencyId', 'requesterUid', 'requesterName', 'organization', 'itemCategory', 'itemName', 'quantityNeeded', 'unit', 'priority', 'status', 'region', 'lat', 'lng', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['emergencyId', 'requesterUid', 'requesterName', 'organization', 'itemCategory', 'itemName', 'quantityNeeded', 'unit', 'priority', 'status', 'region', 'lat', 'lng', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.emergencyId) &&
+        isValidId(data.requesterUid) &&
+        data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 100 &&
+        data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+        data.itemCategory in ['food', 'water', 'medicine', 'blankets', 'shelter', 'equipment'] &&
+        data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 120 &&
+        data.quantityNeeded is int && data.quantityNeeded >= 1 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32 &&
+        data.priority in ['critical', 'high', 'medium', 'low'] &&
+        data.status in ['pending', 'approved', 'allocated', 'in_transit', 'fulfilled', 'rejected'] &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 100 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWarehouse(data) {
+      return data.keys().hasAll(['name', 'supplierUid', 'supplierName', 'verified', 'region', 'address', 'lat', 'lng', 'capacityUnits', 'dispatchChannel', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'supplierUid', 'supplierName', 'verified', 'region', 'address', 'lat', 'lng', 'capacityUnits', 'dispatchChannel', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        isValidId(data.supplierUid) &&
+        data.supplierName is string && data.supplierName.size() >= 2 && data.supplierName.size() <= 100 &&
+        data.verified is bool &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 100 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 200 &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.capacityUnits is int && data.capacityUnits >= 1 &&
+        data.dispatchChannel is string && data.dispatchChannel.size() >= 2 && data.dispatchChannel.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data) {
+      return data.keys().hasAll(['warehouseId', 'warehouseName', 'supplierUid', 'category', 'name', 'quantity', 'reservedQuantity', 'unit', 'minThreshold', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['warehouseId', 'warehouseName', 'supplierUid', 'category', 'name', 'quantity', 'reservedQuantity', 'unit', 'minThreshold', 'expiryDate', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.warehouseId) &&
+        data.warehouseName is string && data.warehouseName.size() >= 2 && data.warehouseName.size() <= 120 &&
+        isValidId(data.supplierUid) &&
+        data.category in ['food', 'water', 'medicine', 'blankets', 'shelter', 'equipment'] &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.quantity is int && data.quantity >= 0 &&
+        data.reservedQuantity is int && data.reservedQuantity >= 0 &&
+        data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 32 &&
+        data.minThreshold is int && data.minThreshold >= 0 &&
+        (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 20)) &&
+        data.status in ['available', 'low_stock', 'expired'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVehicle(data) {
+      return data.keys().hasAll(['driverUid', 'driverName', 'vehicleNumber', 'vehicleType', 'capacityKg', 'currentLat', 'currentLng', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['driverUid', 'driverName', 'vehicleNumber', 'vehicleType', 'capacityKg', 'currentLat', 'currentLng', 'status', 'currentWarehouseId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.driverUid) &&
+        data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 100 &&
+        data.vehicleNumber is string && data.vehicleNumber.size() >= 2 && data.vehicleNumber.size() <= 40 &&
+        data.vehicleType in ['heavy_truck', 'ambulance', '4x4_utility', 'refrigerated_van', 'rescue_boat'] &&
+        data.capacityKg is int && data.capacityKg >= 100 &&
+        data.currentLat is number && data.currentLat >= -90 && data.currentLat <= 90 &&
+        data.currentLng is number && data.currentLng >= -180 && data.currentLng <= 180 &&
+        data.status in ['available', 'dispatched', 'maintenance'] &&
+        (!('currentWarehouseId' in data) || (data.currentWarehouseId is string && data.currentWarehouseId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDelivery(data) {
+      return data.keys().hasAll(['requestId', 'emergencyId', 'warehouseId', 'vehicleId', 'driverUid', 'driverName', 'itemName', 'quantity', 'originLat', 'originLng', 'destLat', 'destLng', 'routeSummary', 'avoidedClosuresCount', 'distanceKm', 'etaMinutes', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['requestId', 'emergencyId', 'warehouseId', 'vehicleId', 'driverUid', 'driverName', 'itemName', 'quantity', 'originLat', 'originLng', 'destLat', 'destLng', 'routeSummary', 'avoidedClosuresCount', 'distanceKm', 'etaMinutes', 'status', 'approvedByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.requestId) &&
+        isValidId(data.emergencyId) &&
+        isValidId(data.warehouseId) &&
+        isValidId(data.vehicleId) &&
+        isValidId(data.driverUid) &&
+        data.driverName is string && data.driverName.size() >= 2 && data.driverName.size() <= 100 &&
+        data.itemName is string && data.itemName.size() >= 2 && data.itemName.size() <= 120 &&
+        data.quantity is int && data.quantity >= 1 &&
+        data.originLat is number && data.originLng is number &&
+        data.destLat is number && data.destLng is number &&
+        data.routeSummary is string && data.routeSummary.size() >= 2 && data.routeSummary.size() <= 300 &&
+        data.avoidedClosuresCount is int && data.avoidedClosuresCount >= 0 &&
+        data.distanceKm is number && data.distanceKm >= 0 &&
+        data.etaMinutes is int && data.etaMinutes >= 0 &&
+        data.status in ['pending_approval', 'authorized', 'in_transit', 'delivered', 'cancelled'] &&
+        (!('approvedByUid' in data) || (data.approvedByUid is string && data.approvedByUid.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoadClosure(data) {
+      return data.keys().hasAll(['name', 'reason', 'severity', 'lat', 'lng', 'radiusKm', 'reportedByUid', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'reason', 'severity', 'lat', 'lng', 'radiusKm', 'reportedByUid', 'active', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 240 &&
+        data.severity in ['blocked', 'restricted', 'flooded'] &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.radiusKm is number && data.radiusKm > 0 && data.radiusKm <= 200 &&
+        isValidId(data.reportedByUid) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAgentPlan(data) {
+      return data.keys().hasAll(['emergencyId', 'triggeredByUid', 'orchestratorSummary', 'agentReports', 'recommendations', 'status', 'providerUsed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['emergencyId', 'triggeredByUid', 'orchestratorSummary', 'agentReports', 'recommendations', 'status', 'approvedByUid', 'providerUsed', 'createdAt', 'updatedAt']) &&
+        isValidId(data.emergencyId) &&
+        isValidId(data.triggeredByUid) &&
+        data.orchestratorSummary is string && data.orchestratorSummary.size() >= 5 && data.orchestratorSummary.size() <= 1200 &&
+        data.agentReports is list && data.agentReports.size() <= 8 &&
+        (data.agentReports.size() == 0 || data.agentReports[0] is map) &&
+        data.recommendations is list && data.recommendations.size() <= 20 &&
+        (data.recommendations.size() == 0 || data.recommendations[0] is map) &&
+        data.status in ['awaiting_human_approval', 'approved', 'rejected'] &&
+        (!('approvedByUid' in data) || (data.approvedByUid is string && data.approvedByUid.size() <= 128)) &&
+        data.providerUsed is string && data.providerUsed.size() >= 2 && data.providerUsed.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientUid', 'channel', 'title', 'message', 'severity', 'read', 'createdAt']) &&
+        data.keys().hasOnly(['recipientUid', 'channel', 'title', 'message', 'severity', 'read', 'deliveryId', 'emergencyId', 'createdAt']) &&
+        isValidId(data.recipientUid) &&
+        data.channel in ['in_app', 'email', 'sms'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 600 &&
+        data.severity in ['critical', 'warning', 'info', 'success'] &&
+        data.read is bool &&
+        (!('deliveryId' in data) || (data.deliveryId is string && data.deliveryId.size() <= 128)) &&
+        (!('emergencyId' in data) || (data.emergencyId is string && data.emergencyId.size() <= 128)) &&
+        data.createdAt is timestamp;
+    }
+
+    // Admins
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin() && existing().uid is string;
+      allow create: if isValidId(uid) && isAdmin() && isValidAdminRecord(incoming()) && incoming().uid == uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // User Profiles & Isolated Private Contact Subcollection
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isOfficer());
+      allow list: if isOfficer() && existing().uid is string;
+      allow create: if isValidId(uid) && isVerifiedEmail() && isValidUserProfile(incoming()) &&
+        isOwner(uid) && incoming().uid == uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().role in ['volunteer', 'ngo', 'supplier', 'driver'] && incoming().verified == false));
+      allow update: if isValidId(uid) && isVerifiedEmail() && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(uid) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'region', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(uid) && isValidId(docId) && (isOwner(uid) || isAdmin());
+        allow list: if (isOwner(uid) || isAdmin()) && existing().uid == uid;
+        allow create: if isValidId(uid) && isValidId(docId) && isVerifiedEmail() && isValidPrivateContact(incoming()) &&
+          (isOwner(uid) || isAdmin()) && incoming().uid == uid && incoming().updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(docId) && isVerifiedEmail() && isValidPrivateContact(incoming()) &&
+          (isOwner(uid) || isAdmin()) && incoming().uid == existing().uid && incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'emailAlerts', 'smsAlerts', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // Emergencies
+    match /emergencies/{emergencyId} {
+      allow get: if isValidId(emergencyId) && isSignedIn();
+      allow list: if isSignedIn() && existing().status in ['active', 'contained', 'resolved'];
+      allow create: if isValidId(emergencyId) && isVerifiedEmail() && isValidEmergency(incoming()) &&
+        isResponder() &&
+        incoming().reportedByUid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(emergencyId) && isVerifiedEmail() && isValidEmergency(incoming()) &&
+        incoming().reportedByUid == existing().reportedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status != 'resolved' || isAdmin()) && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['severity', 'status', 'affectedPopulation', 'description', 'weatherAlert', 'updatedAt'])) ||
+          (existing().reportedByUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'weatherAlert', 'affectedPopulation', 'updatedAt']))
+        );
+      allow delete: if isValidId(emergencyId) && isAdmin();
+    }
+
+    // Supply Requests
+    match /requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (isResponder() || existing().requesterUid == request.auth.uid);
+      allow list: if isSignedIn() && (isResponder() || existing().requesterUid == request.auth.uid);
+      allow create: if isValidId(requestId) && isVerifiedEmail() && isValidRequest(incoming()) &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/emergencies/$(incoming().emergencyId));
+      allow update: if isValidId(requestId) && isVerifiedEmail() && isValidRequest(incoming()) &&
+        incoming().emergencyId == existing().emergencyId &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (!(existing().status in ['fulfilled', 'rejected']) || isAdmin()) && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priority', 'notes', 'updatedAt'])) ||
+          (hasRole(['supplier']) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) && incoming().status in ['allocated', 'in_transit', 'fulfilled']) ||
+          (existing().requesterUid == request.auth.uid && existing().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['quantityNeeded', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Warehouses
+    match /warehouses/{warehouseId} {
+      allow get: if isValidId(warehouseId) && isSignedIn() && (isOfficer() || existing().verified == true || existing().supplierUid == request.auth.uid);
+      allow list: if isSignedIn() && (isOfficer() || existing().verified == true || existing().supplierUid == request.auth.uid);
+      allow create: if isValidId(warehouseId) && isVerifiedEmail() && isValidWarehouse(incoming()) &&
+        incoming().supplierUid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        (isAdmin() || (hasRole(['supplier']) && incoming().verified == false));
+      allow update: if isValidId(warehouseId) && isVerifiedEmail() && isValidWarehouse(incoming()) &&
+        incoming().supplierUid == existing().supplierUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'updatedAt'])) ||
+          (existing().supplierUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'address', 'capacityUnits', 'dispatchChannel', 'updatedAt']))
+        );
+      allow delete: if isValidId(warehouseId) && isAdmin();
+    }
+
+    // Inventory Items
+    match /inventory/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && isResponder();
+      allow list: if isSignedIn() && isResponder() && existing().quantity >= 0;
+      allow create: if isValidId(itemId) && isVerifiedEmail() && isValidInventoryItem(incoming()) &&
+        incoming().supplierUid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/warehouses/$(incoming().warehouseId)) &&
+        (isAdmin() || hasRole(['supplier']));
+      allow update: if isValidId(itemId) && isVerifiedEmail() && isValidInventoryItem(incoming()) &&
+        incoming().warehouseId == existing().warehouseId &&
+        incoming().supplierUid == existing().supplierUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['reservedQuantity', 'status', 'updatedAt'])) ||
+          (existing().supplierUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'reservedQuantity', 'minThreshold', 'expiryDate', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(itemId) && (isAdmin() || existing().supplierUid == request.auth.uid);
+    }
+
+    // Vehicles
+    match /vehicles/{vehicleId} {
+      allow get: if isValidId(vehicleId) && isSignedIn() && isResponder();
+      allow list: if isSignedIn() && isResponder() && existing().status in ['available', 'dispatched', 'maintenance'];
+      allow create: if isValidId(vehicleId) && isVerifiedEmail() && isValidVehicle(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        (isAdmin() || isOfficer() || (hasRole(['driver']) && incoming().driverUid == request.auth.uid));
+      allow update: if isValidId(vehicleId) && isVerifiedEmail() && isValidVehicle(incoming()) &&
+        incoming().driverUid == existing().driverUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'currentWarehouseId', 'currentLat', 'currentLng', 'updatedAt'])) ||
+          (existing().driverUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['currentLat', 'currentLng', 'status', 'updatedAt']))
+        );
+      allow delete: if isValidId(vehicleId) && isAdmin();
+    }
+
+    // Deliveries (Human Authorization Required for Dispatch)
+    match /deliveries/{deliveryId} {
+      allow get: if isValidId(deliveryId) && isSignedIn() && isResponder();
+      allow list: if isSignedIn() && isResponder() && existing().status in ['pending_approval', 'authorized', 'in_transit', 'delivered', 'cancelled'];
+      allow create: if isValidId(deliveryId) && isVerifiedEmail() && isValidDelivery(incoming()) &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/requests/$(incoming().requestId)) &&
+        exists(/databases/$(database)/documents/emergencies/$(incoming().emergencyId)) &&
+        exists(/databases/$(database)/documents/warehouses/$(incoming().warehouseId)) &&
+        exists(/databases/$(database)/documents/vehicles/$(incoming().vehicleId)) &&
+        (isOfficer() || (isResponder() && incoming().status == 'pending_approval'));
+      allow update: if isValidId(deliveryId) && isVerifiedEmail() && isValidDelivery(incoming()) &&
+        incoming().requestId == existing().requestId &&
+        incoming().emergencyId == existing().emergencyId &&
+        incoming().warehouseId == existing().warehouseId &&
+        incoming().vehicleId == existing().vehicleId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (!(existing().status in ['delivered', 'cancelled']) || isAdmin()) && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedByUid', 'routeSummary', 'avoidedClosuresCount', 'distanceKm', 'etaMinutes', 'updatedAt']) &&
+            (!(incoming().status in ['authorized', 'in_transit']) || incoming().approvedByUid == request.auth.uid)) ||
+          (existing().driverUid == request.auth.uid && existing().status in ['authorized', 'in_transit'] &&
+            incoming().status in ['in_transit', 'delivered'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'etaMinutes', 'updatedAt']))
+        );
+      allow delete: if isValidId(deliveryId) && isAdmin();
+    }
+
+    // Road Closures
+    match /roadClosures/{closureId} {
+      allow get: if isValidId(closureId) && isSignedIn();
+      allow list: if isSignedIn() && existing().severity in ['blocked', 'restricted', 'flooded'];
+      allow create: if isValidId(closureId) && isVerifiedEmail() && isValidRoadClosure(incoming()) &&
+        isResponder() &&
+        incoming().reportedByUid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(closureId) && isVerifiedEmail() && isValidRoadClosure(incoming()) &&
+        incoming().reportedByUid == existing().reportedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'severity', 'reason', 'radiusKm', 'updatedAt'])) ||
+          (existing().reportedByUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'reason', 'updatedAt']))
+        );
+      allow delete: if isValidId(closureId) && isAdmin();
+    }
+
+    // Multi-Agent AI Plans (Human Authorization Gate)
+    match /agentPlans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && isResponder();
+      allow list: if isSignedIn() && isResponder() && existing().status in ['awaiting_human_approval', 'approved', 'rejected'];
+      allow create: if isValidId(planId) && isVerifiedEmail() && isValidAgentPlan(incoming()) &&
+        isResponder() &&
+        incoming().triggeredByUid == request.auth.uid &&
+        incoming().status == 'awaiting_human_approval' &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/emergencies/$(incoming().emergencyId));
+      allow update: if isValidId(planId) && isVerifiedEmail() && isValidAgentPlan(incoming()) &&
+        incoming().emergencyId == existing().emergencyId &&
+        incoming().triggeredByUid == existing().triggeredByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (existing().status == 'awaiting_human_approval' || isAdmin()) && (
+          isAdmin() ||
+          (isOfficer() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedByUid', 'updatedAt']) &&
+            incoming().approvedByUid == request.auth.uid)
+        );
+      allow delete: if isValidId(planId) && isAdmin();
+    }
+
+    // Notifications (Strictly Scoped to Recipient)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().recipientUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isVerifiedEmail() && isValidNotification(incoming()) &&
+        incoming().createdAt == request.time &&
+        (isOfficer() || incoming().recipientUid == request.auth.uid);
+      allow update: if isValidId(notificationId) && isVerifiedEmail() && isValidNotification(incoming()) &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().createdAt == existing().createdAt &&
+        (isOwner(existing().recipientUid) || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (isOwner(existing().recipientUid) || isAdmin());
+    }
+  }
+}

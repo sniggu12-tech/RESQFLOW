@@ -1,0 +1,281 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Operational responder profile without PII fields.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "officer", "supplier", "driver", "ngo", "volunteer"] },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "organization", "region", "verified", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact and notification channel preferences for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "emailAlerts": { "type": "boolean" },
+        "smsAlerts": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "emailAlerts", "smsAlerts", "updatedAt"]
+    },
+    "Emergency": {
+      "title": "Emergency",
+      "description": "Active or historical disaster incident tracked by RESQFLOW AI.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "disasterType": { "type": "string", "enum": ["flood", "earthquake", "cyclone", "landslide", "wildfire", "supply_disruption"] },
+        "severity": { "type": "string", "enum": ["critical", "high", "moderate", "low"] },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "affectedPopulation": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "contained", "resolved"] },
+        "description": { "type": "string", "minLength": 5, "maxLength": 1000 },
+        "weatherAlert": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "reportedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "disasterType", "severity", "region", "lat", "lng", "affectedPopulation", "status", "description", "reportedByUid", "createdAt", "updatedAt"]
+    },
+    "SupplyRequest": {
+      "title": "SupplyRequest",
+      "description": "Emergency supply request linked to an active disaster.",
+      "type": "object",
+      "properties": {
+        "emergencyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "itemCategory": { "type": "string", "enum": ["food", "water", "medicine", "blankets", "shelter", "equipment"] },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "quantityNeeded": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "priority": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "allocated", "in_transit", "fulfilled", "rejected"] },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emergencyId", "requesterUid", "requesterName", "organization", "itemCategory", "itemName", "quantityNeeded", "unit", "priority", "status", "region", "lat", "lng", "createdAt", "updatedAt"]
+    },
+    "Warehouse": {
+      "title": "Warehouse",
+      "description": "Verified supplier warehouse or distribution depot.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "supplierUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "verified": { "type": "boolean" },
+        "region": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "address": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "capacityUnits": { "type": "integer" },
+        "dispatchChannel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "supplierUid", "supplierName", "verified", "region", "address", "lat", "lng", "capacityUnits", "dispatchChannel", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Essential supply batch stored inside a warehouse.",
+      "type": "object",
+      "properties": {
+        "warehouseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "warehouseName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "supplierUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["food", "water", "medicine", "blankets", "shelter", "equipment"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "reservedQuantity": { "type": "integer" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "minThreshold": { "type": "integer" },
+        "expiryDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "status": { "type": "string", "enum": ["available", "low_stock", "expired"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["warehouseId", "warehouseName", "supplierUid", "category", "name", "quantity", "reservedQuantity", "unit", "minThreshold", "status", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Authorized relief transport vehicle and assigned driver.",
+      "type": "object",
+      "properties": {
+        "driverUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "vehicleNumber": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "vehicleType": { "type": "string", "enum": ["heavy_truck", "ambulance", "4x4_utility", "refrigerated_van", "rescue_boat"] },
+        "capacityKg": { "type": "integer" },
+        "currentLat": { "type": "number" },
+        "currentLng": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "dispatched", "maintenance"] },
+        "currentWarehouseId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["driverUid", "driverName", "vehicleNumber", "vehicleType", "capacityKg", "currentLat", "currentLng", "status", "createdAt", "updatedAt"]
+    },
+    "Delivery": {
+      "title": "Delivery",
+      "description": "Authorized or pending supply delivery mission from warehouse to emergency zone.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "emergencyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "warehouseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driverName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "itemName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "quantity": { "type": "integer" },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "routeSummary": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "avoidedClosuresCount": { "type": "integer" },
+        "distanceKm": { "type": "number" },
+        "etaMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending_approval", "authorized", "in_transit", "delivered", "cancelled"] },
+        "approvedByUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "emergencyId", "warehouseId", "vehicleId", "driverUid", "driverName", "itemName", "quantity", "originLat", "originLng", "destLat", "destLng", "routeSummary", "avoidedClosuresCount", "distanceKm", "etaMinutes", "status", "createdAt", "updatedAt"]
+    },
+    "RoadClosure": {
+      "title": "RoadClosure",
+      "description": "Reported flooded, blocked, or restricted road corridor.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "severity": { "type": "string", "enum": ["blocked", "restricted", "flooded"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "radiusKm": { "type": "number" },
+        "reportedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "reason", "severity", "lat", "lng", "radiusKm", "reportedByUid", "active", "createdAt", "updatedAt"]
+    },
+    "AgentPlan": {
+      "title": "AgentPlan",
+      "description": "Coordinated 8-agent emergency response plan awaiting or receiving human authorization.",
+      "type": "object",
+      "properties": {
+        "emergencyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "triggeredByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orchestratorSummary": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "agentReports": { "type": "array" },
+        "recommendations": { "type": "array" },
+        "status": { "type": "string", "enum": ["awaiting_human_approval", "approved", "rejected"] },
+        "approvedByUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "providerUsed": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emergencyId", "triggeredByUid", "orchestratorSummary", "agentReports", "recommendations", "status", "providerUsed", "createdAt", "updatedAt"]
+    },
+    "NotificationRecord": {
+      "title": "NotificationRecord",
+      "description": "In-app, email, and SMS operational alert record.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["in_app", "email", "sms"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "severity": { "type": "string", "enum": ["critical", "warning", "info", "success"] },
+        "read": { "type": "boolean" },
+        "deliveryId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "emergencyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "channel", "title", "message", "severity", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants keyed by Firebase Auth UID."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Responder operational profiles without PII."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Isolated PII contact and notification preferences."
+    },
+    "/emergencies/{emergencyId}": {
+      "schema": { "$ref": "#/entities/Emergency" },
+      "description": "Disaster alerts and active emergencies."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupplyRequest" },
+      "description": "Supply requests linked to emergencies."
+    },
+    "/warehouses/{warehouseId}": {
+      "schema": { "$ref": "#/entities/Warehouse" },
+      "description": "Supplier storage facilities."
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Essential supply inventory batches."
+    },
+    "/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Registered relief vehicles and live locations."
+    },
+    "/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/Delivery" },
+      "description": "Human-authorized supply delivery tasks."
+    },
+    "/roadClosures/{closureId}": {
+      "schema": { "$ref": "#/entities/RoadClosure" },
+      "description": "Active road obstructions and flood zones."
+    },
+    "/agentPlans/{planId}": {
+      "schema": { "$ref": "#/entities/AgentPlan" },
+      "description": "Multi-agent swarm orchestration plans requiring human sign-off."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationRecord" },
+      "description": "Multi-channel notification log scoped to recipient."
+    }
+  }
+}

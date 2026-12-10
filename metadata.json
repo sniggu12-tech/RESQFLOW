@@ -1,0 +1,6 @@
+{
+  "name": "RESQFLOW AI",
+  "description": "Autonomous emergency response and supply chain logistics swarm coordinating disaster monitoring, inventory matching, route intelligence, and relief dispatch.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
